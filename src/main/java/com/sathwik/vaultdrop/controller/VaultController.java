@@ -8,7 +8,6 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -36,16 +35,16 @@ public class VaultController {
             @RequestParam(defaultValue = "60") int expiryMinutes,
             @RequestParam(defaultValue = "1") int maxDownloads,
             @RequestParam(required = false) String accessPassword,
-            Authentication auth) {
-        return vaultService.uploadFile(file, expiryMinutes, maxDownloads, accessPassword, auth.getName());
+            @RequestHeader(value = "X-Client-Id", required = false) String clientId) {
+        return vaultService.uploadFile(file, expiryMinutes, maxDownloads, accessPassword, clientId);
     }
 
     @PostMapping("/snippet")
     @ResponseStatus(HttpStatus.CREATED)
     public VaultItemResponse createSnippet(
             @Valid @RequestBody CreateSnippetRequest request,
-            Authentication auth) {
-        return vaultService.createSnippet(request, auth.getName());
+            @RequestHeader(value = "X-Client-Id", required = false) String clientId) {
+        return vaultService.createSnippet(request, clientId);
     }
 
     @GetMapping("/network-info")
@@ -78,14 +77,17 @@ public class VaultController {
     }
 
     @GetMapping("/my-links")
-    public List<VaultItemResponse> myLinks(Authentication auth) {
-        return vaultService.getUserLinks(auth.getName());
+    public List<VaultItemResponse> myLinks(
+            @RequestHeader(value = "X-Client-Id", required = false) String clientId) {
+        return vaultService.getClientLinks(clientId);
     }
 
     @DeleteMapping("/{token}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void revokeLink(@PathVariable String token, Authentication auth) {
-        vaultService.revokeLink(token, auth.getName());
+    public void revokeLink(
+            @PathVariable String token,
+            @RequestHeader(value = "X-Client-Id", required = false) String clientId) {
+        vaultService.revokeLink(token, clientId);
     }
 
     private ResponseEntity<?> buildDownloadResponse(DownloadedPayload payload) {

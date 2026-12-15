@@ -57,9 +57,8 @@ public class VaultItemEntity {
     @Column(length = 120)
     private String passwordHash;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "owner_id", nullable = false)
-    private UserEntity owner;
+    @Column(length = 64)
+    private String clientId;
 
     @Column(nullable = false, updatable = false)
     private Instant createdAt = Instant.now();
@@ -159,12 +158,12 @@ public class VaultItemEntity {
         this.passwordHash = passwordHash;
     }
 
-    public UserEntity getOwner() {
-        return owner;
+    public String getClientId() {
+        return clientId;
     }
 
-    public void setOwner(UserEntity owner) {
-        this.owner = owner;
+    public void setClientId(String clientId) {
+        this.clientId = clientId;
     }
 
     public Instant getCreatedAt() {

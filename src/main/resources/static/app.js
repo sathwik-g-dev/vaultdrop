@@ -1,9 +1,15 @@
-let jwtToken = localStorage.getItem("vaultdrop_jwt") || "";
-let currentUser = localStorage.getItem("vaultdrop_user") || "";
+function getClientId() {
+    let id = localStorage.getItem("vaultdrop_client_id");
+    if (!id) {
+        id = (crypto.randomUUID ? crypto.randomUUID() : ("c-" + Math.random().toString(36).slice(2) + Date.now()));
+        localStorage.setItem("vaultdrop_client_id", id);
+    }
+    return id;
+}
+
+const clientId = getClientId();
 let lanBaseUrl = "";
 
-const authStatus = document.getElementById("auth-status");
-const authMsg = document.getElementById("auth-msg");
 const shareResult = document.getElementById("share-result");
 const linksList = document.getElementById("links-list");
 const openMsg = document.getElementById("open-msg");
@@ -32,7 +38,7 @@ async function renderShareBox(container, token) {
     container.className = "msg ok";
     container.innerHTML = `
         <div class="share-box">
-            <div><strong>Shareable Link (same Wi-Fi / LAN):</strong></div>
+            <div><strong>Shareable Link:</strong></div>
             <div class="share-link-row">
                 <a href="${preferredUrl}" target="_blank" rel="noopener">${preferredUrl}</a>
                 <button type="button" class="btn copy-btn">Copy Link</button>
@@ -57,33 +63,6 @@ async function fetchNetworkInfo() {
     } catch (_) {}
 }
 
-function renderAuthStatus() {
-    if (jwtToken && currentUser) {
-        authStatus.innerHTML = `Signed in as <strong>${currentUser}</strong> <button type="button" id="logout-btn" class="btn">Logout</button>`;
-        document.getElementById("logout-btn").onclick = () => {
-            jwtToken = "";
-            currentUser = "";
-            localStorage.removeItem("vaultdrop_jwt");
-            localStorage.removeItem("vaultdrop_user");
-            renderAuthStatus();
-            linksList.textContent = "Sign in to view your shared links.";
-        };
-        loadLinks();
-    } else {
-        authStatus.textContent = "Not signed in";
-    }
-}
-
-document.querySelectorAll("[data-tab]").forEach(btn => {
-    btn.onclick = () => {
-        document.querySelectorAll("[data-tab]").forEach(b => b.classList.remove("active"));
-        btn.classList.add("active");
-        const isLogin = btn.dataset.tab === "login";
-        document.getElementById("login-form").classList.toggle("hidden", !isLogin);
-        document.getElementById("register-form").classList.toggle("hidden", isLogin);
-    };
-});
-
 document.querySelectorAll("[data-share]").forEach(btn => {
     btn.onclick = () => {
         document.querySelectorAll("[data-share]").forEach(b => b.classList.remove("active"));
@@ -94,50 +73,8 @@ document.querySelectorAll("[data-share]").forEach(btn => {
     };
 });
 
-document.getElementById("login-form").onsubmit = async (e) => {
-    e.preventDefault();
-    const res = await fetch("/api/auth/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-            username: document.getElementById("login-username").value,
-            password: document.getElementById("login-password").value
-        })
-    });
-    const data = await res.json();
-    if (!res.ok) return setMsg(authMsg, data.message || "Login failed", false);
-    jwtToken = data.token;
-    currentUser = data.username;
-    localStorage.setItem("vaultdrop_jwt", jwtToken);
-    localStorage.setItem("vaultdrop_user", currentUser);
-    setMsg(authMsg, "Signed in successfully.", true);
-    renderAuthStatus();
-};
-
-document.getElementById("register-form").onsubmit = async (e) => {
-    e.preventDefault();
-    const res = await fetch("/api/auth/register", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-            username: document.getElementById("reg-username").value,
-            email: document.getElementById("reg-email").value,
-            password: document.getElementById("reg-password").value
-        })
-    });
-    const data = await res.json();
-    if (!res.ok) return setMsg(authMsg, data.message || "Registration failed", false);
-    jwtToken = data.token;
-    currentUser = data.username;
-    localStorage.setItem("vaultdrop_jwt", jwtToken);
-    localStorage.setItem("vaultdrop_user", currentUser);
-    setMsg(authMsg, "Account created and signed in.", true);
-    renderAuthStatus();
-};
-
 document.getElementById("file-form").onsubmit = async (e) => {
     e.preventDefault();
-    if (!jwtToken) return setMsg(shareResult, "Please sign in first.", false);
     const fd = new FormData();
     fd.append("file", document.getElementById("share-file").files[0]);
     fd.append("expiryMinutes", document.getElementById("file-expiry").value);
@@ -147,23 +84,22 @@ document.getElementById("file-form").onsubmit = async (e) => {
 
     const res = await fetch("/api/vault/upload", {
         method: "POST",
-        headers: { "Authorization": "Bearer " + jwtToken },
+        headers: { "X-Client-Id": clientId },
         body: fd
     });
     const data = await res.json();
     if (!res.ok) return setMsg(shareResult, data.message || "Upload failed", false);
-    renderShareBox(shareResult, data.shareToken);
+    await renderShareBox(shareResult, data.shareToken);
     loadLinks();
 };
 
 document.getElementById("snippet-form").onsubmit = async (e) => {
     e.preventDefault();
-    if (!jwtToken) return setMsg(shareResult, "Please sign in first.", false);
     const res = await fetch("/api/vault/snippet", {
         method: "POST",
         headers: {
             "Content-Type": "application/json",
-            "Authorization": "Bearer " + jwtToken
+            "X-Client-Id": clientId
         },
         body: JSON.stringify({
             title: document.getElementById("snip-title").value,
@@ -175,17 +111,16 @@ document.getElementById("snippet-form").onsubmit = async (e) => {
     });
     const data = await res.json();
     if (!res.ok) return setMsg(shareResult, data.message || "Creation failed", false);
-    renderShareBox(shareResult, data.shareToken);
+    await renderShareBox(shareResult, data.shareToken);
     loadLinks();
 };
 
 async function loadLinks() {
-    if (!jwtToken) return;
     const res = await fetch("/api/vault/my-links", {
-        headers: { "Authorization": "Bearer " + jwtToken }
+        headers: { "X-Client-Id": clientId }
     });
     if (!res.ok) {
-        linksList.textContent = "Unable to load links. Sign in again if your session expired.";
+        linksList.textContent = "Unable to load links.";
         return;
     }
     const items = await res.json();
@@ -219,7 +154,7 @@ async function loadLinks() {
         div.querySelector(".revoke-btn").onclick = async () => {
             await fetch(`/api/vault/${item.shareToken}`, {
                 method: "DELETE",
-                headers: { "Authorization": "Bearer " + jwtToken }
+                headers: { "X-Client-Id": clientId }
             });
             loadLinks();
         };
@@ -341,6 +276,6 @@ async function initSharedTokenView() {
 }
 
 fetchNetworkInfo().then(() => {
-    renderAuthStatus();
+    loadLinks();
     initSharedTokenView();
 });

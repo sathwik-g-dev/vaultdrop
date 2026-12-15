@@ -13,7 +13,6 @@
             <a href="/" class="brand-name">VaultDrop</a>
             <span class="brand-sub">Expiring File &amp; Snippet Sharing</span>
         </div>
-        <div id="auth-status" class="auth-status"></div>
     </div>
 </header>
 
@@ -33,27 +32,7 @@
         <div id="shared-msg" class="msg"></div>
     </section>
 
-    <section class="card" id="auth-card">
-        <h2>Account</h2>
-        <div class="tabs">
-            <button type="button" class="tab active" data-tab="login">Login</button>
-            <button type="button" class="tab" data-tab="register">Register</button>
-        </div>
-        <form id="login-form" class="stack">
-            <label>Username <input type="text" id="login-username" required></label>
-            <label>Password <input type="password" id="login-password" required></label>
-            <button type="submit" class="btn primary">Sign In</button>
-        </form>
-        <form id="register-form" class="stack hidden">
-            <label>Username <input type="text" id="reg-username" minlength="3" required></label>
-            <label>Email <input type="email" id="reg-email" required></label>
-            <label>Password <input type="password" id="reg-password" minlength="6" required></label>
-            <button type="submit" class="btn primary">Create Account</button>
-        </form>
-        <div id="auth-msg" class="msg"></div>
-    </section>
-
-    <section class="card" id="share-card">
+    <section class="card full-width" id="share-card">
         <h2>Create Expiring Link</h2>
         <div class="tabs">
             <button type="button" class="tab active" data-share="file">Upload File</button>
@@ -86,7 +65,7 @@
             <h2>My Active Links</h2>
             <button type="button" id="refresh-links" class="btn">Refresh</button>
         </div>
-        <div id="links-list" class="links-list">Sign in to view your shared links.</div>
+        <div id="links-list" class="links-list">Loading your links...</div>
     </section>
 
     <section class="card full-width" id="manual-open-card">

@@ -26,24 +26,7 @@ class VaultControllerIntegrationTest {
     private ObjectMapper objectMapper;
 
     @Test
-    void fullFlow_registerUploadOneTimeFileAndEnforceLimit() throws Exception {
-        String regJson = """
-                {
-                  "username": "alice",
-                  "email": "alice@example.com",
-                  "password": "password123"
-                }
-                """;
-
-        String authBody = mockMvc.perform(post("/api/auth/register")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(regJson))
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.token").isNotEmpty())
-                .andReturn().getResponse().getContentAsString();
-
-        String jwt = objectMapper.readTree(authBody).get("token").asText();
-
+    void fullFlow_uploadOneTimeFileAndEnforceLimitWithoutLogin() throws Exception {
         MockMultipartFile file = new MockMultipartFile(
                 "file", "hello.txt", "text/plain", "VaultDrop secret".getBytes()
         );
@@ -52,7 +35,7 @@ class VaultControllerIntegrationTest {
                         .file(file)
                         .param("expiryMinutes", "30")
                         .param("maxDownloads", "1")
-                        .header("Authorization", "Bearer " + jwt))
+                        .header("X-Client-Id", "client-abc"))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.shareToken").isNotEmpty())
                 .andReturn().getResponse().getContentAsString();
@@ -72,6 +55,12 @@ class VaultControllerIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{}"))
                 .andExpect(status().isGone());
+
+        // Client links list is accessible with X-Client-Id
+        mockMvc.perform(get("/api/vault/my-links")
+                        .header("X-Client-Id", "client-abc"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].shareToken").value(shareToken));
 
         // Network info endpoint is publicly accessible
         mockMvc.perform(get("/api/vault/network-info"))

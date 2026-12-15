@@ -1,11 +1,9 @@
 package com.sathwik.vaultdrop.service;
 
 import com.sathwik.vaultdrop.dto.VaultDtos.*;
-import com.sathwik.vaultdrop.entity.UserEntity;
 import com.sathwik.vaultdrop.entity.VaultItemEntity;
 import com.sathwik.vaultdrop.entity.VaultItemEntity.ItemType;
 import com.sathwik.vaultdrop.exception.ApiException;
-import com.sathwik.vaultdrop.repository.UserRepository;
 import com.sathwik.vaultdrop.repository.VaultItemRepository;
 import com.sathwik.vaultdrop.storage.StorageService;
 import org.springframework.http.HttpStatus;
@@ -28,17 +26,14 @@ public class VaultService {
     private static final SecureRandom RANDOM = new SecureRandom();
 
     private final VaultItemRepository vaultItemRepository;
-    private final UserRepository userRepository;
     private final StorageService storageService;
     private final PasswordEncoder passwordEncoder;
 
     public VaultService(
             VaultItemRepository vaultItemRepository,
-            UserRepository userRepository,
             StorageService storageService,
             PasswordEncoder passwordEncoder) {
         this.vaultItemRepository = vaultItemRepository;
-        this.userRepository = userRepository;
         this.storageService = storageService;
         this.passwordEncoder = passwordEncoder;
     }
@@ -49,14 +44,13 @@ public class VaultService {
             int expiryMinutes,
             int maxDownloads,
             String accessPassword,
-            String username) {
+            String clientId) {
 
         if (file == null || file.isEmpty()) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "Uploaded file cannot be empty");
         }
         validateLimits(expiryMinutes, maxDownloads);
 
-        UserEntity owner = findUserOrThrow(username);
         String originalName = file.getOriginalFilename() != null ? file.getOriginalFilename() : "file.bin";
         String contentType = file.getContentType() != null ? file.getContentType() : "application/octet-stream";
 
@@ -76,7 +70,7 @@ public class VaultService {
         item.setStorageKey(storageKey);
         item.setExpiresAt(Instant.now().plus(expiryMinutes, ChronoUnit.MINUTES));
         item.setMaxDownloads(maxDownloads);
-        item.setOwner(owner);
+        item.setClientId(normalizeClientId(clientId));
         if (accessPassword != null && !accessPassword.isBlank()) {
             item.setPasswordHash(passwordEncoder.encode(accessPassword));
         }
@@ -86,9 +80,8 @@ public class VaultService {
     }
 
     @Transactional
-    public VaultItemResponse createSnippet(CreateSnippetRequest req, String username) {
+    public VaultItemResponse createSnippet(CreateSnippetRequest req, String clientId) {
         validateLimits(req.expiryMinutes(), req.maxDownloads());
-        UserEntity owner = findUserOrThrow(username);
 
         VaultItemEntity item = new VaultItemEntity();
         item.setShareToken(generateShareToken());
@@ -99,7 +92,7 @@ public class VaultService {
         item.setSnippetText(req.content());
         item.setExpiresAt(Instant.now().plus(req.expiryMinutes(), ChronoUnit.MINUTES));
         item.setMaxDownloads(req.maxDownloads());
-        item.setOwner(owner);
+        item.setClientId(normalizeClientId(clientId));
         if (req.accessPassword() != null && !req.accessPassword().isBlank()) {
             item.setPasswordHash(passwordEncoder.encode(req.accessPassword()));
         }
@@ -157,21 +150,23 @@ public class VaultService {
     }
 
     @Transactional(readOnly = true)
-    public List<VaultItemResponse> getUserLinks(String username) {
-        UserEntity owner = findUserOrThrow(username);
+    public List<VaultItemResponse> getClientLinks(String clientId) {
+        if (clientId == null || clientId.isBlank()) {
+            return List.of();
+        }
         Instant now = Instant.now();
-        return vaultItemRepository.findByOwnerOrderByCreatedAtDesc(owner).stream()
+        return vaultItemRepository.findByClientIdOrderByCreatedAtDesc(clientId.trim()).stream()
                 .map(item -> VaultItemResponse.from(item, now))
                 .toList();
     }
 
     @Transactional
-    public void revokeLink(String shareToken, String username) {
+    public void revokeLink(String shareToken, String clientId) {
         VaultItemEntity item = vaultItemRepository.findByShareToken(shareToken)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Share link not found"));
 
-        if (!item.getOwner().getUsername().equals(username)) {
-            throw new ApiException(HttpStatus.FORBIDDEN, "You do not own this share link");
+        if (item.getClientId() != null && !item.getClientId().equals(normalizeClientId(clientId))) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "You cannot revoke this share link");
         }
 
         if (item.getItemType() == ItemType.FILE) {
@@ -192,9 +187,8 @@ public class VaultService {
         return expired.size();
     }
 
-    private UserEntity findUserOrThrow(String username) {
-        return userRepository.findByUsername(username)
-                .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "User not found"));
+    private String normalizeClientId(String clientId) {
+        return (clientId != null && !clientId.isBlank()) ? clientId.trim() : null;
     }
 
     private void validateLimits(int expiryMinutes, int maxDownloads) {

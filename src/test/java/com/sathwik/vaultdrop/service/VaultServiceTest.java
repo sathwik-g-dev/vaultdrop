@@ -1,11 +1,9 @@
 package com.sathwik.vaultdrop.service;
 
 import com.sathwik.vaultdrop.dto.VaultDtos.CreateSnippetRequest;
-import com.sathwik.vaultdrop.entity.UserEntity;
 import com.sathwik.vaultdrop.entity.VaultItemEntity;
 import com.sathwik.vaultdrop.entity.VaultItemEntity.ItemType;
 import com.sathwik.vaultdrop.exception.ApiException;
-import com.sathwik.vaultdrop.repository.UserRepository;
 import com.sathwik.vaultdrop.repository.VaultItemRepository;
 import com.sathwik.vaultdrop.storage.StorageService;
 import org.junit.jupiter.api.BeforeEach;
@@ -34,9 +32,6 @@ class VaultServiceTest {
     private VaultItemRepository vaultItemRepository;
 
     @Mock
-    private UserRepository userRepository;
-
-    @Mock
     private StorageService storageService;
 
     private final PasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
@@ -44,18 +39,16 @@ class VaultServiceTest {
 
     @BeforeEach
     void setUp() {
-        vaultService = new VaultService(vaultItemRepository, userRepository, storageService, passwordEncoder);
+        vaultService = new VaultService(vaultItemRepository, storageService, passwordEncoder);
     }
 
     @Test
     void createSnippet_savesPasswordHashAndReturnsToken() {
-        UserEntity user = new UserEntity("sathwik", "sathwik@example.com", "hash");
-        when(userRepository.findByUsername("sathwik")).thenReturn(Optional.of(user));
         when(vaultItemRepository.save(any(VaultItemEntity.class))).thenAnswer(inv -> inv.getArgument(0));
 
         var response = vaultService.createSnippet(
                 new CreateSnippetRequest("DB Config", "secret=123", 30, 1, "pass123"),
-                "sathwik"
+                "client-1"
         );
 
         assertNotNull(response.shareToken());

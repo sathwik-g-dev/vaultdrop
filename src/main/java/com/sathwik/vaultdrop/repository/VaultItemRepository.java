@@ -1,6 +1,5 @@
 package com.sathwik.vaultdrop.repository;
 
-import com.sathwik.vaultdrop.entity.UserEntity;
 import com.sathwik.vaultdrop.entity.VaultItemEntity;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
@@ -15,7 +14,7 @@ public interface VaultItemRepository extends JpaRepository<VaultItemEntity, Long
 
     Optional<VaultItemEntity> findByShareToken(String shareToken);
 
-    List<VaultItemEntity> findByOwnerOrderByCreatedAtDesc(UserEntity owner);
+    List<VaultItemEntity> findByClientIdOrderByCreatedAtDesc(String clientId);
 
     List<VaultItemEntity> findByExpiresAtBefore(Instant now);
 
