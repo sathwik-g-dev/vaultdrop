@@ -1,0 +1,6 @@
+target/
+vaultdrop-storage/
+*.log
+.idea/
+*.iml
+.vscode/
