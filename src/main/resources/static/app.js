@@ -43,35 +43,59 @@ document.querySelectorAll("[data-share]").forEach(btn => {
 
 document.getElementById("file-form").onsubmit = async (e) => {
     e.preventDefault();
-    const fd = new FormData();
-    fd.append("file", document.getElementById("share-file").files[0]);
-    fd.append("expiryMinutes", document.getElementById("file-expiry").value);
-    fd.append("maxDownloads", document.getElementById("file-max").value);
-    const pass = document.getElementById("file-pass").value;
-    if (pass) fd.append("accessPassword", pass);
+    const fileInput = document.getElementById("share-file");
+    if (!fileInput.files || !fileInput.files[0]) {
+        return setMsg(shareResult, "Please choose a file first.", false);
+    }
+    const btn = e.target.querySelector("button[type='submit']");
+    btn.disabled = true;
+    setMsg(shareResult, "Uploading and creating link (first request on free hosting may take ~30s to wake up)...", null);
 
-    const res = await fetch("/api/vault/upload", { method: "POST", body: fd });
-    const data = await res.json();
-    if (!res.ok) return setMsg(shareResult, data.message || "Upload failed", false);
-    renderShareBox(shareResult, data.shareToken);
+    try {
+        const fd = new FormData();
+        fd.append("file", fileInput.files[0]);
+        fd.append("expiryMinutes", document.getElementById("file-expiry").value);
+        fd.append("maxDownloads", document.getElementById("file-max").value);
+        const pass = document.getElementById("file-pass").value;
+        if (pass) fd.append("accessPassword", pass);
+
+        const res = await fetch("/api/vault/upload", { method: "POST", body: fd });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) return setMsg(shareResult, data.message || `Upload failed (${res.status})`, false);
+        renderShareBox(shareResult, data.shareToken);
+    } catch (err) {
+        setMsg(shareResult, "Network error while uploading. Please try again.", false);
+    } finally {
+        btn.disabled = false;
+    }
 };
 
 document.getElementById("snippet-form").onsubmit = async (e) => {
     e.preventDefault();
-    const res = await fetch("/api/vault/snippet", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-            title: document.getElementById("snip-title").value,
-            content: document.getElementById("snip-content").value,
-            expiryMinutes: Number(document.getElementById("snip-expiry").value),
-            maxDownloads: Number(document.getElementById("snip-max").value),
-            accessPassword: document.getElementById("snip-pass").value || null
-        })
-    });
-    const data = await res.json();
-    if (!res.ok) return setMsg(shareResult, data.message || "Creation failed", false);
-    renderShareBox(shareResult, data.shareToken);
+    const btn = e.target.querySelector("button[type='submit']");
+    btn.disabled = true;
+    setMsg(shareResult, "Creating share link...", null);
+
+    try {
+        const res = await fetch("/api/vault/snippet", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                title: document.getElementById("snip-title").value,
+                content: document.getElementById("snip-content").value,
+                expiryMinutes: Number(document.getElementById("snip-expiry").value),
+                maxDownloads: Number(document.getElementById("snip-max").value),
+                accessPassword: document.getElementById("snip-pass").value || null
+            })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) return setMsg(shareResult, data.message || `Creation failed (${res.status})`, false);
+        renderShareBox(shareResult, data.shareToken);
+    } catch (err) {
+        setMsg(shareResult, "Network error while creating link. Please try again.", false);
+    } finally {
+        btn.disabled = false;
+    }
 };
 
 async function performDownload(token, password, msgEl, previewEl) {
