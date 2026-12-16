@@ -14,13 +14,10 @@ public interface VaultItemRepository extends JpaRepository<VaultItemEntity, Long
 
     Optional<VaultItemEntity> findByShareToken(String shareToken);
 
-    List<VaultItemEntity> findByClientIdOrderByCreatedAtDesc(String clientId);
-
     List<VaultItemEntity> findByExpiresAtBefore(Instant now);
 
     /**
      * Atomically increments downloadCount only if the item has not expired and has remaining downloads.
-     * Prevents race conditions when concurrent requests hit a one-time link simultaneously.
      */
     @Modifying
     @Query("UPDATE VaultItemEntity v SET v.downloadCount = v.downloadCount + 1 " +

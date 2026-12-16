@@ -57,9 +57,6 @@ public class VaultItemEntity {
     @Column(length = 120)
     private String passwordHash;
 
-    @Column(length = 64)
-    private String clientId;
-
     @Column(nullable = false, updatable = false)
     private Instant createdAt = Instant.now();
 
@@ -156,14 +153,6 @@ public class VaultItemEntity {
 
     public void setPasswordHash(String passwordHash) {
         this.passwordHash = passwordHash;
-    }
-
-    public String getClientId() {
-        return clientId;
-    }
-
-    public void setClientId(String clientId) {
-        this.clientId = clientId;
     }
 
     public Instant getCreatedAt() {

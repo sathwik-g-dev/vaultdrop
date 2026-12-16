@@ -26,7 +26,7 @@ class VaultControllerIntegrationTest {
     private ObjectMapper objectMapper;
 
     @Test
-    void fullFlow_uploadOneTimeFileAndEnforceLimitWithoutLogin() throws Exception {
+    void fullFlow_uploadOneTimeFileAndEnforceLimit() throws Exception {
         MockMultipartFile file = new MockMultipartFile(
                 "file", "hello.txt", "text/plain", "VaultDrop secret".getBytes()
         );
@@ -34,8 +34,7 @@ class VaultControllerIntegrationTest {
         String uploadBody = mockMvc.perform(multipart("/api/vault/upload")
                         .file(file)
                         .param("expiryMinutes", "30")
-                        .param("maxDownloads", "1")
-                        .header("X-Client-Id", "client-abc"))
+                        .param("maxDownloads", "1"))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.shareToken").isNotEmpty())
                 .andReturn().getResponse().getContentAsString();
@@ -55,16 +54,5 @@ class VaultControllerIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{}"))
                 .andExpect(status().isGone());
-
-        // Client links list is accessible with X-Client-Id
-        mockMvc.perform(get("/api/vault/my-links")
-                        .header("X-Client-Id", "client-abc"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].shareToken").value(shareToken));
-
-        // Network info endpoint is publicly accessible
-        mockMvc.perform(get("/api/vault/network-info"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.lanBaseUrl").exists());
     }
 }

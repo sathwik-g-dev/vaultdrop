@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>VaultDrop — Expiring File &amp; Snippet Sharing</title>
+    <title>VaultDrop — Share Files &amp; Notes Safely</title>
     <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
@@ -11,72 +11,54 @@
     <div class="container topbar-inner">
         <div class="brand">
             <a href="/" class="brand-name">VaultDrop</a>
-            <span class="brand-sub">Expiring File &amp; Snippet Sharing</span>
+            <span class="brand-sub">Simple Expiring File &amp; Note Sharing</span>
         </div>
     </div>
 </header>
 
 <main class="container main-grid">
-    <!-- Direct Share View (shown automatically when opened via ?token=...) -->
+    <!-- Receiver View (shown first when opened via ?token=...) -->
     <section class="card full-width hidden" id="shared-view-card">
-        <div class="section-head">
-            <h2>Shared Item</h2>
-            <a href="/" class="btn">Create Your Own</a>
-        </div>
-        <div id="shared-meta" class="shared-meta">Loading share details...</div>
+        <h2 id="shared-heading">Someone shared an item with you</h2>
+        <div id="shared-meta" class="shared-meta">Loading...</div>
         <form id="shared-download-form" class="row hidden">
-            <input type="password" id="shared-pass" class="hidden" placeholder="Enter link password">
-            <button type="submit" id="shared-download-btn" class="btn primary">Download / View</button>
+            <input type="password" id="shared-pass" class="hidden" placeholder="Enter password to unlock">
+            <button type="submit" id="shared-download-btn" class="btn primary">Download File</button>
         </form>
         <pre id="shared-snippet-preview" class="snippet-preview hidden"></pre>
         <div id="shared-msg" class="msg"></div>
+        <div class="share-own-bar">
+            <button type="button" id="show-upload-btn" class="btn">Want to send a file or note too? Share Your Own</button>
+        </div>
     </section>
 
+    <!-- Sender View -->
     <section class="card full-width" id="share-card">
-        <h2>Create Expiring Link</h2>
+        <h2>Share a File or Note</h2>
         <div class="tabs">
             <button type="button" class="tab active" data-share="file">Upload File</button>
-            <button type="button" class="tab" data-share="snippet">Text Snippet</button>
+            <button type="button" class="tab" data-share="snippet">Text Note</button>
         </div>
         <form id="file-form" class="stack">
-            <label>File <input type="file" id="share-file" required></label>
+            <label>Choose File <input type="file" id="share-file" required></label>
             <div class="row">
-                <label>Expiry (minutes) <input type="number" id="file-expiry" value="60" min="1" max="10080" required></label>
+                <label>Expires in (minutes) <input type="number" id="file-expiry" value="60" min="1" max="10080" required></label>
                 <label>Max Downloads <input type="number" id="file-max" value="1" min="1" max="100" required></label>
             </div>
-            <label>Link Password (optional) <input type="password" id="file-pass" placeholder="Leave blank for open link"></label>
-            <button type="submit" class="btn primary">Upload &amp; Generate Link</button>
+            <label>Password (optional) <input type="password" id="file-pass" placeholder="Leave blank for anyone with the link"></label>
+            <button type="submit" class="btn primary">Create Share Link</button>
         </form>
         <form id="snippet-form" class="stack hidden">
-            <label>Title <input type="text" id="snip-title" placeholder="e.g. application.properties" required></label>
-            <label>Content <textarea id="snip-content" rows="4" required></textarea></label>
+            <label>Title <input type="text" id="snip-title" placeholder="e.g. Wi-Fi password or code note" required></label>
+            <label>Text / Note <textarea id="snip-content" rows="4" required></textarea></label>
             <div class="row">
-                <label>Expiry (minutes) <input type="number" id="snip-expiry" value="30" min="1" max="10080" required></label>
-                <label>Max Downloads <input type="number" id="snip-max" value="1" min="1" max="100" required></label>
+                <label>Expires in (minutes) <input type="number" id="snip-expiry" value="30" min="1" max="10080" required></label>
+                <label>Max Views <input type="number" id="snip-max" value="1" min="1" max="100" required></label>
             </div>
-            <label>Link Password (optional) <input type="password" id="snip-pass" placeholder="Leave blank for open link"></label>
-            <button type="submit" class="btn primary">Create Snippet Link</button>
+            <label>Password (optional) <input type="password" id="snip-pass" placeholder="Leave blank for anyone with the link"></label>
+            <button type="submit" class="btn primary">Create Share Link</button>
         </form>
         <div id="share-result" class="msg"></div>
-    </section>
-
-    <section class="card full-width" id="my-links-card">
-        <div class="section-head">
-            <h2>My Active Links</h2>
-            <button type="button" id="refresh-links" class="btn">Refresh</button>
-        </div>
-        <div id="links-list" class="links-list">Loading your links...</div>
-    </section>
-
-    <section class="card full-width" id="manual-open-card">
-        <h2>Open by Share Link or Token</h2>
-        <form id="open-form" class="row">
-            <input type="text" id="open-token" placeholder="Paste full share link or token" required>
-            <input type="password" id="open-pass" placeholder="Password (if protected)">
-            <button type="submit" class="btn primary">Download / View</button>
-        </form>
-        <pre id="snippet-preview" class="snippet-preview hidden"></pre>
-        <div id="open-msg" class="msg"></div>
     </section>
 </main>
 <script src="/app.js"></script>

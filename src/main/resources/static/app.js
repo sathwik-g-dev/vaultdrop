@@ -1,66 +1,34 @@
-function getClientId() {
-    let id = localStorage.getItem("vaultdrop_client_id");
-    if (!id) {
-        id = (crypto.randomUUID ? crypto.randomUUID() : ("c-" + Math.random().toString(36).slice(2) + Date.now()));
-        localStorage.setItem("vaultdrop_client_id", id);
-    }
-    return id;
-}
-
-const clientId = getClientId();
-let lanBaseUrl = "";
-
+const shareCard = document.getElementById("share-card");
 const shareResult = document.getElementById("share-result");
-const linksList = document.getElementById("links-list");
-const openMsg = document.getElementById("open-msg");
-const snippetPreview = document.getElementById("snippet-preview");
 
 function setMsg(el, text, ok) {
     el.textContent = text;
     el.className = "msg " + (ok === true ? "ok" : ok === false ? "err" : "");
 }
 
-function getShareUrls(token) {
-    const currentUrl = `${window.location.origin}/?token=${encodeURIComponent(token)}`;
-    const lanUrl = lanBaseUrl ? `${lanBaseUrl}/?token=${encodeURIComponent(token)}` : "";
-    return { currentUrl, lanUrl };
+function formatBytes(bytes) {
+    if (bytes < 1024) return bytes + " B";
+    if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + " KB";
+    return (bytes / (1024 * 1024)).toFixed(1) + " MB";
 }
 
-async function renderShareBox(container, token) {
-    if (!lanBaseUrl) {
-        await fetchNetworkInfo();
-    }
-    const { currentUrl, lanUrl } = getShareUrls(token);
-    const preferredUrl = (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1") && lanUrl
-        ? lanUrl
-        : currentUrl;
-
+function renderShareBox(container, token) {
+    const shareUrl = `${window.location.origin}/?token=${encodeURIComponent(token)}`;
     container.className = "msg ok";
     container.innerHTML = `
         <div class="share-box">
-            <div><strong>Shareable Link:</strong></div>
+            <div><strong>Your link is ready — send it to anyone:</strong></div>
             <div class="share-link-row">
-                <a href="${preferredUrl}" target="_blank" rel="noopener">${preferredUrl}</a>
+                <a href="${shareUrl}" target="_blank" rel="noopener">${shareUrl}</a>
                 <button type="button" class="btn copy-btn">Copy Link</button>
             </div>
-            ${lanUrl && preferredUrl !== currentUrl ? `<div class="link-meta">Local URL: <a href="${currentUrl}">${currentUrl}</a></div>` : ""}
         </div>
     `;
     container.querySelector(".copy-btn").onclick = async (e) => {
-        await navigator.clipboard.writeText(preferredUrl).catch(() => {});
+        await navigator.clipboard.writeText(shareUrl).catch(() => {});
         e.target.textContent = "Copied!";
         setTimeout(() => { e.target.textContent = "Copy Link"; }, 1500);
     };
-}
-
-async function fetchNetworkInfo() {
-    try {
-        const res = await fetch("/api/vault/network-info");
-        if (res.ok) {
-            const data = await res.json();
-            lanBaseUrl = data.lanBaseUrl || "";
-        }
-    } catch (_) {}
 }
 
 document.querySelectorAll("[data-share]").forEach(btn => {
@@ -82,25 +50,17 @@ document.getElementById("file-form").onsubmit = async (e) => {
     const pass = document.getElementById("file-pass").value;
     if (pass) fd.append("accessPassword", pass);
 
-    const res = await fetch("/api/vault/upload", {
-        method: "POST",
-        headers: { "X-Client-Id": clientId },
-        body: fd
-    });
+    const res = await fetch("/api/vault/upload", { method: "POST", body: fd });
     const data = await res.json();
     if (!res.ok) return setMsg(shareResult, data.message || "Upload failed", false);
-    await renderShareBox(shareResult, data.shareToken);
-    loadLinks();
+    renderShareBox(shareResult, data.shareToken);
 };
 
 document.getElementById("snippet-form").onsubmit = async (e) => {
     e.preventDefault();
     const res = await fetch("/api/vault/snippet", {
         method: "POST",
-        headers: {
-            "Content-Type": "application/json",
-            "X-Client-Id": clientId
-        },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
             title: document.getElementById("snip-title").value,
             content: document.getElementById("snip-content").value,
@@ -111,58 +71,8 @@ document.getElementById("snippet-form").onsubmit = async (e) => {
     });
     const data = await res.json();
     if (!res.ok) return setMsg(shareResult, data.message || "Creation failed", false);
-    await renderShareBox(shareResult, data.shareToken);
-    loadLinks();
+    renderShareBox(shareResult, data.shareToken);
 };
-
-async function loadLinks() {
-    const res = await fetch("/api/vault/my-links", {
-        headers: { "X-Client-Id": clientId }
-    });
-    if (!res.ok) {
-        linksList.textContent = "Unable to load links.";
-        return;
-    }
-    const items = await res.json();
-    if (!items.length) {
-        linksList.textContent = "No shared items yet.";
-        return;
-    }
-    linksList.innerHTML = "";
-    items.forEach(item => {
-        const { currentUrl, lanUrl } = getShareUrls(item.shareToken);
-        const shareUrl = (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1") && lanUrl
-            ? lanUrl
-            : currentUrl;
-        const div = document.createElement("div");
-        div.className = "link-item";
-        div.innerHTML = `
-            <div>
-                <div><strong>${item.originalName}</strong> (${item.itemType}) — <a href="${shareUrl}" target="_blank" rel="noopener">Open Link</a></div>
-                <div class="link-meta">Downloads: ${item.downloadCount}/${item.maxDownloads} | Expires: ${new Date(item.expiresAt).toLocaleString()} | ${item.expired ? "EXPIRED" : "ACTIVE"}</div>
-            </div>
-            <div class="link-actions">
-                <button type="button" class="btn copy-link-btn">Copy Link</button>
-                <button type="button" class="btn danger revoke-btn">Revoke</button>
-            </div>
-        `;
-        div.querySelector(".copy-link-btn").onclick = async (e) => {
-            await navigator.clipboard.writeText(shareUrl).catch(() => {});
-            e.target.textContent = "Copied!";
-            setTimeout(() => { e.target.textContent = "Copy Link"; }, 1500);
-        };
-        div.querySelector(".revoke-btn").onclick = async () => {
-            await fetch(`/api/vault/${item.shareToken}`, {
-                method: "DELETE",
-                headers: { "X-Client-Id": clientId }
-            });
-            loadLinks();
-        };
-        linksList.appendChild(div);
-    });
-}
-
-document.getElementById("refresh-links").onclick = loadLinks;
 
 async function performDownload(token, password, msgEl, previewEl) {
     previewEl.classList.add("hidden");
@@ -172,16 +82,16 @@ async function performDownload(token, password, msgEl, previewEl) {
         body: JSON.stringify({ accessPassword: password || null })
     });
     if (!res.ok) {
-        const err = await res.json().catch(() => ({ message: "Download failed" }));
-        setMsg(msgEl, err.message || "Download failed", false);
+        const err = await res.json().catch(() => ({ message: "Unable to open this link." }));
+        setMsg(msgEl, err.message || "Unable to open this link.", false);
         return false;
     }
     const ct = res.headers.get("Content-Type") || "";
     if (ct.includes("application/json")) {
         const data = await res.json();
-        previewEl.textContent = `${data.title}\n---\n${data.content}`;
+        previewEl.textContent = data.content;
         previewEl.classList.remove("hidden");
-        setMsg(msgEl, "Snippet loaded.", true);
+        setMsg(msgEl, "Note opened.", true);
     } else {
         const blob = await res.blob();
         const disp = res.headers.get("Content-Disposition") || "";
@@ -195,64 +105,62 @@ async function performDownload(token, password, msgEl, previewEl) {
         URL.revokeObjectURL(url);
         setMsg(msgEl, `Downloaded ${filename}.`, true);
     }
-    loadLinks();
     return true;
 }
 
-function extractToken(input) {
-    const raw = input.trim();
-    try {
-        if (raw.startsWith("http://") || raw.startsWith("https://")) {
-            const u = new URL(raw);
-            return u.searchParams.get("token") || raw;
-        }
-    } catch (_) {}
-    return raw;
+function renderSharedMeta(info, metaEl, headingEl) {
+    const isSnippet = info.itemType === "SNIPPET";
+    headingEl.textContent = isSnippet ? "Someone shared a note with you" : "Someone shared a file with you";
+    const remaining = Math.max(0, info.maxDownloads - info.downloadCount);
+    metaEl.innerHTML = `
+        <div><strong>${info.originalName}</strong> (${formatBytes(info.fileSize)})</div>
+        <div class="link-meta">${remaining} of ${info.maxDownloads} ${isSnippet ? "views" : "downloads"} remaining</div>
+    `;
 }
-
-document.getElementById("open-form").onsubmit = async (e) => {
-    e.preventDefault();
-    const token = extractToken(document.getElementById("open-token").value);
-    const pass = document.getElementById("open-pass").value;
-    await performDownload(token, pass, openMsg, snippetPreview);
-};
 
 async function initSharedTokenView() {
     const params = new URLSearchParams(window.location.search);
     const token = params.get("token");
     if (!token) return;
 
+    // Receiver-first experience: hide the upload card until they click "Share Your Own"
+    shareCard.classList.add("hidden");
+
     const card = document.getElementById("shared-view-card");
+    const heading = document.getElementById("shared-heading");
     const meta = document.getElementById("shared-meta");
     const form = document.getElementById("shared-download-form");
     const passInput = document.getElementById("shared-pass");
     const btn = document.getElementById("shared-download-btn");
     const msg = document.getElementById("shared-msg");
     const preview = document.getElementById("shared-snippet-preview");
+    const showUploadBtn = document.getElementById("show-upload-btn");
+
+    showUploadBtn.onclick = () => {
+        shareCard.classList.toggle("hidden");
+        if (!shareCard.classList.contains("hidden")) {
+            shareCard.scrollIntoView({ behavior: "smooth" });
+        }
+    };
 
     card.classList.remove("hidden");
 
     const res = await fetch(`/api/vault/info/${encodeURIComponent(token)}`);
     if (!res.ok) {
-        const err = await res.json().catch(() => ({ message: "Share link not found." }));
         meta.textContent = "";
-        setMsg(msg, err.message || "Share link not found.", false);
+        setMsg(msg, "This link is invalid or has expired.", false);
         return;
     }
     const info = await res.json();
-    const remaining = Math.max(0, info.maxDownloads - info.downloadCount);
-    meta.innerHTML = `
-        <div><strong>${info.originalName}</strong> (${info.itemType})</div>
-        <div class="link-meta">Size: ${info.fileSize} bytes | Remaining downloads: ${remaining}/${info.maxDownloads} | Expires: ${new Date(info.expiresAt).toLocaleString()}</div>
-    `;
+    renderSharedMeta(info, meta, heading);
 
     if (info.expired) {
-        setMsg(msg, "This share link has expired or reached its download limit.", false);
+        setMsg(msg, "This link has expired or reached its download limit.", false);
         return;
     }
 
     form.classList.remove("hidden");
-    btn.textContent = info.itemType === "SNIPPET" ? "View Snippet" : "Download File";
+    btn.textContent = info.itemType === "SNIPPET" ? "Open Note" : "Download File";
     if (info.passwordProtected) {
         passInput.classList.remove("hidden");
         passInput.required = true;
@@ -265,17 +173,13 @@ async function initSharedTokenView() {
             const refreshed = await fetch(`/api/vault/info/${encodeURIComponent(token)}`);
             if (refreshed.ok) {
                 const updated = await refreshed.json();
-                const rem = Math.max(0, updated.maxDownloads - updated.downloadCount);
-                meta.innerHTML = `
-                    <div><strong>${updated.originalName}</strong> (${updated.itemType})</div>
-                    <div class="link-meta">Size: ${updated.fileSize} bytes | Remaining downloads: ${rem}/${updated.maxDownloads} | Expires: ${new Date(updated.expiresAt).toLocaleString()}</div>
-                `;
+                renderSharedMeta(updated, meta, heading);
+                if (updated.expired) {
+                    form.classList.add("hidden");
+                }
             }
         }
     };
 }
 
-fetchNetworkInfo().then(() => {
-    loadLinks();
-    initSharedTokenView();
-});
+initSharedTokenView();

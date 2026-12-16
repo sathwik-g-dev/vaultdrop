@@ -47,8 +47,7 @@ class VaultServiceTest {
         when(vaultItemRepository.save(any(VaultItemEntity.class))).thenAnswer(inv -> inv.getArgument(0));
 
         var response = vaultService.createSnippet(
-                new CreateSnippetRequest("DB Config", "secret=123", 30, 1, "pass123"),
-                "client-1"
+                new CreateSnippetRequest("DB Config", "secret=123", 30, 1, "pass123")
         );
 
         assertNotNull(response.shareToken());

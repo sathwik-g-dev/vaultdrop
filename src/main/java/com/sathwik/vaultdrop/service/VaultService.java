@@ -43,8 +43,7 @@ public class VaultService {
             MultipartFile file,
             int expiryMinutes,
             int maxDownloads,
-            String accessPassword,
-            String clientId) {
+            String accessPassword) {
 
         if (file == null || file.isEmpty()) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "Uploaded file cannot be empty");
@@ -70,7 +69,6 @@ public class VaultService {
         item.setStorageKey(storageKey);
         item.setExpiresAt(Instant.now().plus(expiryMinutes, ChronoUnit.MINUTES));
         item.setMaxDownloads(maxDownloads);
-        item.setClientId(normalizeClientId(clientId));
         if (accessPassword != null && !accessPassword.isBlank()) {
             item.setPasswordHash(passwordEncoder.encode(accessPassword));
         }
@@ -80,7 +78,7 @@ public class VaultService {
     }
 
     @Transactional
-    public VaultItemResponse createSnippet(CreateSnippetRequest req, String clientId) {
+    public VaultItemResponse createSnippet(CreateSnippetRequest req) {
         validateLimits(req.expiryMinutes(), req.maxDownloads());
 
         VaultItemEntity item = new VaultItemEntity();
@@ -92,7 +90,6 @@ public class VaultService {
         item.setSnippetText(req.content());
         item.setExpiresAt(Instant.now().plus(req.expiryMinutes(), ChronoUnit.MINUTES));
         item.setMaxDownloads(req.maxDownloads());
-        item.setClientId(normalizeClientId(clientId));
         if (req.accessPassword() != null && !req.accessPassword().isBlank()) {
             item.setPasswordHash(passwordEncoder.encode(req.accessPassword()));
         }
@@ -149,32 +146,6 @@ public class VaultService {
         );
     }
 
-    @Transactional(readOnly = true)
-    public List<VaultItemResponse> getClientLinks(String clientId) {
-        if (clientId == null || clientId.isBlank()) {
-            return List.of();
-        }
-        Instant now = Instant.now();
-        return vaultItemRepository.findByClientIdOrderByCreatedAtDesc(clientId.trim()).stream()
-                .map(item -> VaultItemResponse.from(item, now))
-                .toList();
-    }
-
-    @Transactional
-    public void revokeLink(String shareToken, String clientId) {
-        VaultItemEntity item = vaultItemRepository.findByShareToken(shareToken)
-                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Share link not found"));
-
-        if (item.getClientId() != null && !item.getClientId().equals(normalizeClientId(clientId))) {
-            throw new ApiException(HttpStatus.FORBIDDEN, "You cannot revoke this share link");
-        }
-
-        if (item.getItemType() == ItemType.FILE) {
-            storageService.delete(item.getStorageKey());
-        }
-        vaultItemRepository.delete(item);
-    }
-
     @Transactional
     public int cleanupExpiredItems() {
         List<VaultItemEntity> expired = vaultItemRepository.findByExpiresAtBefore(Instant.now());
@@ -185,10 +156,6 @@ public class VaultService {
             vaultItemRepository.delete(item);
         }
         return expired.size();
-    }
-
-    private String normalizeClientId(String clientId) {
-        return (clientId != null && !clientId.isBlank()) ? clientId.trim() : null;
     }
 
     private void validateLimits(int expiryMinutes, int maxDownloads) {
