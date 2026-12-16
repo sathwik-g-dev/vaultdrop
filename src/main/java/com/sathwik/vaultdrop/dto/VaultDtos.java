@@ -4,6 +4,7 @@ import com.sathwik.vaultdrop.entity.VaultItemEntity;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
+import org.springframework.core.io.Resource;
 
 import java.time.Instant;
 
@@ -53,7 +54,8 @@ public final class VaultDtos {
             String originalName,
             String contentType,
             String itemType,
-            byte[] fileBytes,
+            long fileSize,
+            Resource fileResource,
             String snippetText
     ) {}
 }

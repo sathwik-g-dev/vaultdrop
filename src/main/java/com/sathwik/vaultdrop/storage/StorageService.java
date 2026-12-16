@@ -1,13 +1,15 @@
 package com.sathwik.vaultdrop.storage;
 
+import org.springframework.core.io.Resource;
+
 import java.io.InputStream;
 
 /**
- * Storage abstraction so local disk storage can be swapped with cloud object storage (e.g., AWS S3)
+ * Storage abstraction so local disk storage can be swapped with cloud object storage
  * without changing service-layer business logic.
  */
 public interface StorageService {
     String store(InputStream content, String originalFilename);
-    byte[] load(String storageKey);
+    Resource loadAsResource(String storageKey);
     void delete(String storageKey);
 }

@@ -1,6 +1,8 @@
 package com.sathwik.vaultdrop.storage;
 
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.io.FileSystemResource;
+import org.springframework.core.io.Resource;
 import org.springframework.stereotype.Service;
 
 import java.io.IOException;
@@ -41,16 +43,12 @@ public class LocalStorageService implements StorageService {
     }
 
     @Override
-    public byte[] load(String storageKey) {
+    public Resource loadAsResource(String storageKey) {
         Path target = resolveSafe(storageKey);
         if (!Files.exists(target)) {
             throw new IllegalStateException("Stored file missing for key: " + storageKey);
         }
-        try {
-            return Files.readAllBytes(target);
-        } catch (IOException e) {
-            throw new IllegalStateException("Failed to read stored file", e);
-        }
+        return new FileSystemResource(target);
     }
 
     @Override

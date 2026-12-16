@@ -131,17 +131,18 @@ public class VaultService {
                     item.getOriginalName(),
                     item.getContentType(),
                     item.getItemType().name(),
+                    item.getFileSize(),
                     null,
                     item.getSnippetText()
             );
         }
 
-        byte[] bytes = storageService.load(item.getStorageKey());
         return new DownloadedPayload(
                 item.getOriginalName(),
                 item.getContentType(),
                 item.getItemType().name(),
-                bytes,
+                item.getFileSize(),
+                storageService.loadAsResource(item.getStorageKey()),
                 null
         );
     }

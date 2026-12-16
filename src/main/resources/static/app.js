@@ -47,6 +47,9 @@ document.getElementById("file-form").onsubmit = async (e) => {
     if (!fileInput.files || !fileInput.files[0]) {
         return setMsg(shareResult, "Please choose a file first.", false);
     }
+    if (fileInput.files[0].size > 100 * 1024 * 1024) {
+        return setMsg(shareResult, "File is larger than the 100 MB limit.", false);
+    }
     const btn = e.target.querySelector("button[type='submit']");
     btn.disabled = true;
     setMsg(shareResult, "Uploading and creating link (first request on free hosting may take ~30s to wake up)...", null);

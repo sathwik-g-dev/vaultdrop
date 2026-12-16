@@ -73,7 +73,8 @@ public class VaultController {
         }
         return ResponseEntity.ok()
                 .contentType(mediaType)
+                .contentLength(payload.fileSize())
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + payload.originalName() + "\"")
-                .body(payload.fileBytes());
+                .body(payload.fileResource());
     }
 }
